@@ -93,8 +93,9 @@ lisärivit.
   päällä"), forkin nykyinen näkymä ja toiminta jäävät oletukseksi ja alkuperäisen ratkaisu tulee valittavaksi
   asetukseksi, ellei niitä voi yhdistää ilman näkyvää muutosta (oma valintani: käyttäjä on viritellyt forkin
   ulkoasua, eikä sen pidä muuttua päivityksen sivutuotteena).
-- **Shift+F1:** AVOIN, käyttäjän päätettävä. Alkuperäisessä Shift+F1 on Freeze Camera (kuva jää paikalleen, peli
-  jatkuu), forkissa "free camera viimeiseen kohtaan". Vain toinen voi olla Shift+F1:ssä.
+- **Shift+F1** vie free cameran viimeiseen kohtaan, kuten forkissa (käyttäjä päätti). Alkuperäisen Freeze Camera
+  siirtyy näppäimeen Ctrl+F1 Sly 2:ssa (oma valintani: vapaa ja lähellä); Sly 1 ja Sly 3 saavat pitää alkuperäisen
+  näppäimen, koska forkin free camera -toimintoa ei niissä ole. Debug-valikko ja DEBUG-MENU.md kertovat näppäimen.
 
 ## Vaiheet (rakentajan suunniteltavaksi tarkemmin)
 
