@@ -166,7 +166,7 @@ extern SAVEOPTS g_saveopts;
 bool FLoadDisplaySettings(const std::filesystem::path& userDir, std::string* pmessage = nullptr);
 // Writes every option back into Settings.ini (keys this build does not know kept).
 bool FSaveDisplaySettings(const std::filesystem::path& userDir);
-// (the debug menu's Graphics page) the picture's options as they are now into system_settings.dat (what the launcher
+// (the debug menu's Graphics page) the picture's options as they are now into Settings.ini (what the launcher
 // shows): the post-processing, the lighting, the shadows; the character smoothing as smoothChars / smoothStrength
 // (taken at the next start)
 bool FSavePictureSettings(const std::filesystem::path& userDir, int smoothChars, int smoothStrength);

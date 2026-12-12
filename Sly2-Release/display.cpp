@@ -265,11 +265,10 @@ void MigrateSaveOptions(const st::SaveOptionValues& values)
 
 bool FSavePictureSettings(const std::filesystem::path& userDir, int smoothChars, int smoothStrength)
 {
-    const auto file = st::settingsPath(userDir);
-    st::SystemSettings s{};
-    const st::LoadResult result = st::load(file, s);
-    if (result == st::LoadResult::Newer) return false;
-    if (!st::loaded(result)) s = st::sly2Defaults();
+    // (Settings.ini, read again: every other key, unknown ones and the pending migration kept)
+    st::Sly2Settings all;
+    if (st::loadSly2(userDir, all) == st::Sly2Load::Unreadable) return false;
+    st::SystemSettings& s = all.system;
     s.bloom = g_display.bloom;
     s.colorGrade = g_display.colorGrade;
     s.vignette = g_display.vignette;
@@ -282,7 +281,7 @@ bool FSavePictureSettings(const std::filesystem::path& userDir, int smoothChars,
     s.smoothChars = smoothChars;
     s.smoothStrength = smoothStrength;
     st::sanitizeStatic(s, 0, 0, st::kSly2DefaultKeyboardBindings);
-    return st::save(file, s);
+    return st::saveSly2(userDir, all);
 }
 
 void LayoutDisplay(int outputWidth, int outputHeight)
