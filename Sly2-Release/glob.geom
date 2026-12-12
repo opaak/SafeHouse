@@ -80,6 +80,9 @@ void EmitBary(vec3 bc)
 #ifdef BINDLESS
     vTexh = gsTexh[0];
 #endif
+#ifdef TEXARRAY
+    vLayer = gsLayer[0];
+#endif
     EmitVertex();
 }
 
