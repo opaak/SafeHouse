@@ -98,6 +98,7 @@
   "Automatic": "Automatisk",
   "Automatic camera rotation": "Automatisk kamerarotasjon",
   "Back": "Tilbake",
+  "Back to the safe house after jobs": "Tilbake til skjulestedet etter oppdrag",
   "Background music.": "Bakgrunnsmusikk.",
   "Background music. The same as the in-game Music Volume.": "Bakgrunnsmusikk. Det samme som musikkvolumet i spillet.",
   "Backspace": "Tilbake",
@@ -926,6 +927,7 @@
   "Japanese plays only its voices on the USA and European discs until the characters of your Japanese disc are added: choose your Japan disc image below once more.": "Japansk spiller bare av stemmene sine på de amerikanske og europeiske platene til skrifttegnene fra den japanske platen din er lagt til: velg den japanske plateavbildningen din nedenfor én gang til.",
   "Voice language": "Stemmespråk",
   "Same as text": "Samme som teksten",
-  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Dialogen og lyden i mellomsekvensene, uavhengig av teksten: japanske stemmer med engelsk tekst, eller omvendt. Velger du et språk på spillets tittelskjerm, settes begge tilbake til det."
+  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Dialogen og lyden i mellomsekvensene, uavhengig av teksten: japanske stemmer med engelsk tekst, eller omvendt. Velger du et språk på spillets tittelskjerm, settes begge tilbake til det.",
+  "When a job is done and the story does not go straight on, you are taken back to the safe house. The pause menu can take you there too.": "Når et oppdrag er ferdig og historien ikke fortsetter med en gang, blir du ført tilbake til skjulestedet. Pausemenyen kan også ta deg dit."
  }
 }

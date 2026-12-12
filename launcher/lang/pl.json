@@ -98,6 +98,7 @@
   "Automatic": "Automatycznie",
   "Automatic camera rotation": "Automatyczny obrót kamery",
   "Back": "Wstecz",
+  "Back to the safe house after jobs": "Powrót do kryjówki po zadaniach",
   "Background music.": "Muzyka w tle.",
   "Background music. The same as the in-game Music Volume.": "Muzyka w tle. To samo co głośność muzyki w grze.",
   "Backspace": "Backspace",
@@ -926,6 +927,7 @@
   "Japanese plays only its voices on the USA and European discs until the characters of your Japanese disc are added: choose your Japan disc image below once more.": "Japoński odtwarza na płytach z USA i Europy tylko swoje głosy, dopóki nie zostaną dodane znaki pisma z twojej japońskiej płyty: wybierz poniżej jeszcze raz obraz swojej japońskiej płyty.",
   "Voice language": "Język głosów",
   "Same as text": "Taki jak tekst",
-  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Dialogi i dźwięk przerywników niezależnie od tekstu: japońskie głosy z angielskim tekstem lub odwrotnie. Wybranie języka na ekranie tytułowym gry przywraca do niego oba."
+  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Dialogi i dźwięk przerywników niezależnie od tekstu: japońskie głosy z angielskim tekstem lub odwrotnie. Wybranie języka na ekranie tytułowym gry przywraca do niego oba.",
+  "When a job is done and the story does not go straight on, you are taken back to the safe house. The pause menu can take you there too.": "Gdy zadanie się skończy, a historia nie toczy się od razu dalej, wracasz do kryjówki. Menu pauzy też może cię tam zabrać."
  }
 }

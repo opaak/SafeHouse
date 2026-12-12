@@ -98,6 +98,7 @@
   "Automatic": "Автоматически",
   "Automatic camera rotation": "Автоповорот камеры",
   "Back": "Назад",
+  "Back to the safe house after jobs": "Возвращаться в убежище после заданий",
   "Background music.": "Фоновая музыка.",
   "Background music. The same as the in-game Music Volume.": "Фоновая музыка. То же, что громкость музыки в игре.",
   "Backspace": "Backspace",
@@ -926,6 +927,7 @@
   "Japanese plays only its voices on the USA and European discs until the characters of your Japanese disc are added: choose your Japan disc image below once more.": "На американском и европейских дисках японский язык воспроизводит только озвучку, пока не добавлены письменные знаки с вашего японского диска: выберите ниже образ японского диска ещё раз.",
   "Voice language": "Язык озвучки",
   "Same as text": "Как у текста",
-  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Диалоги и звук роликов отдельно от текста: японская озвучка с английским текстом или наоборот. Выбор языка на титульном экране игры возвращает к нему оба."
+  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Диалоги и звук роликов отдельно от текста: японская озвучка с английским текстом или наоборот. Выбор языка на титульном экране игры возвращает к нему оба.",
+  "When a job is done and the story does not go straight on, you are taken back to the safe house. The pause menu can take you there too.": "Когда задание выполнено, а сюжет не продолжается сразу, вы возвращаетесь в убежище. Попасть туда можно и из меню паузы."
  }
 }

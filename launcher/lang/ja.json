@@ -98,6 +98,7 @@
   "Automatic": "自動",
   "Automatic camera rotation": "カメラ自動回転",
   "Back": "戻る",
+  "Back to the safe house after jobs": "仕事の後に隠れ家へ戻る",
   "Background music.": "BGM。",
   "Background music. The same as the in-game Music Volume.": "BGM。ゲーム内の音楽の音量と同じです。",
   "Backspace": "Backspace",
@@ -926,6 +927,7 @@
   "Japanese plays only its voices on the USA and European discs until the characters of your Japanese disc are added: choose your Japan disc image below once more.": "日本版ディスクの文字を追加するまで、北米版とヨーロッパ版のディスクでは日本語は音声のみになります。下の項目で日本版のディスクイメージをもう一度選んでください。",
   "Voice language": "音声の言語",
   "Same as text": "テキストと同じ",
-  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "セリフとムービーの音声を、テキストとは別に選べます（日本語の音声と英語のテキストなど）。ゲームのタイトル画面で言語を選ぶと、両方ともその言語に戻ります。"
+  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "セリフとムービーの音声を、テキストとは別に選べます（日本語の音声と英語のテキストなど）。ゲームのタイトル画面で言語を選ぶと、両方ともその言語に戻ります。",
+  "When a job is done and the story does not go straight on, you are taken back to the safe house. The pause menu can take you there too.": "仕事が終わり、物語がすぐに続かないときは隠れ家に戻ります。ポーズメニューからも戻れます。"
  }
 }

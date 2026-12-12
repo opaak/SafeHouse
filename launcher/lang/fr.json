@@ -98,6 +98,7 @@
   "Automatic": "Automatique",
   "Automatic camera rotation": "Rotation automatique de la caméra",
   "Back": "Retour",
+  "Back to the safe house after jobs": "Retour à la planque après les missions",
   "Background music.": "Musique de fond.",
   "Background music. The same as the in-game Music Volume.": "Musique de fond. Identique au volume de la musique en jeu.",
   "Backspace": "Retour arrière",
@@ -926,6 +927,7 @@
   "Japanese plays only its voices on the USA and European discs until the characters of your Japanese disc are added: choose your Japan disc image below once more.": "Le japonais ne joue que ses voix sur les disques américain et européens tant que les caractères de ton disque japonais ne sont pas ajoutés : choisis encore une fois l'image de ton disque japonais ci-dessous.",
   "Voice language": "Langue des voix",
   "Same as text": "Comme le texte",
-  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Les dialogues et le son des cinématiques, indépendamment du texte : voix japonaises avec texte anglais, ou l'inverse. Choisir une langue sur l'écran titre du jeu remet les deux sur cette langue."
+  "The dialogue and the cutscenes' sound, apart from the text: Japanese voices with English text, or the other way round. Choosing a language on the game's title screen sets both back to it.": "Les dialogues et le son des cinématiques, indépendamment du texte : voix japonaises avec texte anglais, ou l'inverse. Choisir une langue sur l'écran titre du jeu remet les deux sur cette langue.",
+  "When a job is done and the story does not go straight on, you are taken back to the safe house. The pause menu can take you there too.": "Quand une mission est terminée et que l'histoire ne continue pas directement, vous êtes ramené à la planque. Le menu pause peut aussi vous y emmener."
  }
 }
