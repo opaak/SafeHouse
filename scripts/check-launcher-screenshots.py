@@ -24,7 +24,7 @@ SINGLE = ["game-sly1-notinstalled", "game-sly2-notinstalled", "game-sly2-install
           "nav-rail", "nav-rail-down", "nav-enter-page", "nav-open-install", "nav-install-back", "nav-rb",
           "nav-nintendo-enter", "nav-keyboard-down", "nav-settings-row", "install-path", "binding-capture",
           "remembered-game", "nav-right-page", "nav-left-rail", "nav-settings-rows", "sly3-notice",
-          "nav-rail-discord", "nav-rail-patreon"] + ["settings-" + c for c in
+          "nav-rail-discord", "nav-rail-patreon", "settings-games"] + ["settings-" + c for c in
                                 ("display", "graphics", "audio", "controls", "interface", "launcher", "advanced")] + [
           "settings-sly2-" + c for c in ("display", "graphics", "launcher", "advanced")]
 # name: (game, view) the layout dump must report.
@@ -58,7 +58,9 @@ LABELS = {
     "game-hackpack": (set(), {"Play", "Install"}),
     "install-path": ({"Search"}, set()),
     "sly3-notice": ({"sly3-notice", "Don't show again", "Cancel", "Play anyway"}, set()),
-    "about": ({"Join us on Discord (ThiefRush)", "Support us on Patreon", "rail-discord", "rail-patreon"}, {"sly3-notice"}),
+    # (the developers and the full credits of launcher/credits.h; scripts/test-collection-launcher.py checks every one)
+    "about": ({"Join us on Discord (ThiefRush)", "Support us on Patreon", "rail-discord", "rail-patreon", "credits-developers",
+               "developer FridiNaTor", "credits-decompilation", "credits-trademarks", "credits-licences"}, {"sly3-notice"}),
     "settings-controls": ({"Disable controller input when unfocused"}, {"Always show Original PS layout", "Button prompts", "Debug keys"}),
     "settings-interface": ({"Menu style", "Menu size"}, {"Streamer mode"}),
     "settings-launcher": ({"Launcher size", "Button prompts"}, set()),

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 # The CMake project keeps its old name (ProjectCane): CMAKE_PROJECT_VERSION, cache entries and existing build
 # directories depend on it. The product is called SafeHouse (platform/brand.h).
-project(ProjectCane VERSION 0.1.0 LANGUAGES C CXX)
+project(ProjectCane VERSION 0.2.0 LANGUAGES C CXX)
 # Nintendo Switch (the switch-release preset): cmake/Switch.cmake
 if(NINTENDO_SWITCH)
  include(cmake/Switch.cmake)
@@ -13,6 +13,12 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# Android (NDK toolchain): the launcher, the extractor and Sly 2 as the org.safehouse.android app's JNI libraries
+# (cmake/android.cmake, android/README.md); none of the desktop targets below are configured.
+if(ANDROID)
+ include(cmake/android.cmake)
+ return()
+endif()
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 # Without a build type, single-config generators compile without optimization.
 if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
@@ -231,11 +237,22 @@ if(CANE_BUILD_LAUNCHER)
   add_custom_command(OUTPUT "${image_header}" COMMAND ${CMAKE_COMMAND} -DSOURCE=${image_source} -DOUTPUT=${image_header} -DSYMBOL=cane_game_${game} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed-image.cmake DEPENDS "${image_source}" cmake/embed-image.cmake VERBATIM)
   target_sources(cane-launcher PRIVATE "${image_header}")
  endforeach()
+ # The developers' pictures and their silhouettes for the Collection Style Launcher's developers page
+ # (launcher/assets/developers, made by tools/make-developer-pictures.py).
+ foreach(developer fridinator theclub654 menaman123 thematuu nagaa95)
+  foreach(kind "" "-silhouette")
+   string(REPLACE "-" "_" symbol "cane_developer_${developer}${kind}")
+   set(image_header "${CMAKE_BINARY_DIR}/generated/launcher_developer_${developer}${kind}.h")
+   set(image_source "${CMAKE_CURRENT_SOURCE_DIR}/launcher/assets/developers/${developer}${kind}.png")
+   add_custom_command(OUTPUT "${image_header}" COMMAND ${CMAKE_COMMAND} -DSOURCE=${image_source} -DOUTPUT=${image_header} -DSYMBOL=${symbol} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed-image.cmake DEPENDS "${image_source}" cmake/embed-image.cmake VERBATIM)
+   target_sources(cane-launcher PRIVATE "${image_header}")
+  endforeach()
+ endforeach()
  # Desktop shortcut icons (the game logos on a transparent square, scripts/make-shortcut-icons.py): the PNGs are
  # embedded for Linux .desktop shortcuts (launcher/desktop_shortcut.h installIcon); Windows embeds the .ico files
  # (cmake/launcher.rc.in) instead.
  if(NOT WIN32)
-  foreach(game sly1 sly2)
+  foreach(game sly1 sly2 collection)
    set(image_header "${CMAKE_BINARY_DIR}/generated/launcher_shortcut_${game}.h")
    set(image_source "${CMAKE_CURRENT_SOURCE_DIR}/launcher/assets/shortcut/${game}-logo.png")
    add_custom_command(OUTPUT "${image_header}" COMMAND ${CMAKE_COMMAND} -DSOURCE=${image_source} -DOUTPUT=${image_header} -DSYMBOL=cane_shortcut_${game} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed-image.cmake DEPENDS "${image_source}" cmake/embed-image.cmake VERBATIM)
@@ -272,12 +289,14 @@ if(CANE_BUILD_LAUNCHER)
  target_include_directories(cane-launcher BEFORE PRIVATE "${glfw_SOURCE_DIR}/include" "${CMAKE_BINARY_DIR}/generated")
  target_link_libraries(cane-launcher PRIVATE cane_ui cane_chd Threads::Threads ${CMAKE_DL_LIBS})
  if(WIN32)
-  # The update check and download (launcher/update.h): WinHTTP, and miniz to unpack the portable zip.
+  # The update check and download (launcher/update.h): WinHTTP.
   target_link_libraries(cane-launcher PRIVATE winhttp)
-  target_sources(cane-launcher PRIVATE Libraries/miniz/miniz.c)
-  set_source_files_properties(Libraries/miniz/miniz.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-  target_include_directories(cane-launcher PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Libraries/miniz")
  endif()
+ # miniz: the Windows update's portable zip, and the Collection Style Launcher's menu import (platform/ps3disc.h,
+ # launcher/collection/ps3menu.h: a .zip of the disc image, the menu's IMAGE.ZIP).
+ target_sources(cane-launcher PRIVATE Libraries/miniz/miniz.c)
+ set_source_files_properties(Libraries/miniz/miniz.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+ target_include_directories(cane-launcher PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Libraries/miniz")
  if(CANE_LAUNCHER_SOURCE_BUILD)
   target_compile_definitions(cane-launcher PRIVATE CANE_LAUNCHER_SOURCE_BUILD)
  endif()
@@ -334,6 +353,22 @@ if(CANE_BUILD_SLY2)
   # the rumble scheduler's timing against the retail patterns and the PS2 -> SDL motor mapping (platform/pad_rumble.h)
   add_test(NAME sly2-rumble COMMAND Sly2-Release --rumble-selftest)
   add_test(NAME sly2-action-input COMMAND Sly2-Release --action-input-selftest)
+  # Settings.ini (platform/sly2_settings.h): round trip, hand-edited files, the migration from system_settings.dat
+  add_test(NAME sly2-settings COMMAND Sly2-Release --settings-selftest)
+  # the renderer choice (platform/renderer_choice.h): Auto = Vulkan with OpenGL as the fallback, the explicit choices,
+  # VR, builds without Vulkan, the start marker of a Vulkan start that did not finish (no GPU needed)
+  add_test(NAME sly2-renderer COMMAND Sly2-Release --renderer-selftest)
+  # the texture cache (platform/texture_cache.h, texmod.cpp): a new / changed / removed PNG, cut and damaged cache
+  # files, the mods folder over a texture pack, on made-up PNGs in the build folder
+  add_test(NAME sly2-texcache COMMAND Sly2-Release --texcache-selftest "${CMAKE_BINARY_DIR}/texcache-selftest")
+  # the languages folder (Sly2-Release/langstore.h): the Japanese font file, the menus' button lines, 16-bit text on
+  # a USA / European disc (no game data)
+  add_test(NAME sly2-language COMMAND Sly2-Release --language-selftest)
+  # the audio devices by name (fallback to the default when one is unplugged, taken again when back, the voices keep
+  # playing), the USB headset's microphone level (spiop.irx's RMS) from SDL's disk capture; silent (disk driver)
+  add_test(NAME sly2-audio COMMAND Sly2-Release --audio-selftest "${CMAKE_BINARY_DIR}/audio-selftest")
+  set_tests_properties(sly2-audio PROPERTIES ENVIRONMENT
+   "SDL_AUDIODRIVER=disk;SDL_DISKAUDIOFILE=${CMAKE_BINARY_DIR}/audio-selftest/out.raw;SLY2_AUDIO=0")
  endif()
 endif()
 # Sly 3's native port (Sly3-Release/CMakeLists.txt), the same way.
@@ -440,21 +475,40 @@ if(CANE_BUILD_GAME OR CANE_BUILD_LAUNCHER)
 endif()
 
 install(FILES launcher/assets/OFL.txt DESTINATION licenses/AtkinsonHyperlegible)
+install(FILES launcher/assets/l10n/OFL.txt DESTINATION licenses/NotoSans)
 
 if(BUILD_TESTING)
  find_package(Python3 QUIET COMPONENTS Interpreter)
  if(Python3_FOUND)
   add_test(NAME extractor-rejection COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-extractor.py" "$<TARGET_FILE:cane-extractor>")
+  if(CANE_BUILD_SLY2 AND TARGET Sly2-Release)
+   # Japanese chosen on a USA / European installation shows Japanese text (the user's own data: SLY2_TEST_USA and
+   # SLY2_TEST_LANGUAGES or SLY2_TEST_JAPAN; skipped without them)
+   add_test(NAME sly2-language-japanese COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-sly2-languages.py" "$<TARGET_FILE:Sly2-Release>")
+   set_tests_properties(sly2-language-japanese PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
+  endif()
   if(CANE_BUILD_GAME)
    # The PS3 HD import's disc reader (platform/ps3disc.h): folder / ISO / zip sources and their error sentences.
    add_test(NAME ps3-import-sources COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-ps3-import.py" "$<TARGET_FILE:Sly1-Release>")
   endif()
   if(CANE_BUILD_LAUNCHER)
    add_test(NAME launcher-profile COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-launcher-profile.py" "$<TARGET_FILE:cane-launcher>")
-   add_test(NAME launcher-games COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-launcher-games.py" "$<TARGET_FILE:cane-launcher>" "$<TARGET_FILE:cane-extractor>")
+   # The launcher's languages: every file has every key with matching printf specifiers, the fonts draw every
+   # character, and the system language is detected (launcher/l10n.h, launcher/lang).
+   add_test(NAME launcher-l10n COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-launcher-l10n.py" "$<TARGET_FILE:cane-launcher>")
+   add_test(NAME launcher-games COMMAND
+ "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-launcher-games.py" "$<TARGET_FILE:cane-launcher>" "$<TARGET_FILE:cane-extractor>")
+   # The Collection Style Launcher: no style without the imported menu, the import (a made-up menu in the disc's formats),
+   # its renders, its sound, the launch flag and return, its shortcuts.
+   add_test(NAME collection-launcher COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-collection-launcher.py" "$<TARGET_FILE:cane-launcher>")
+   # The profile folders' move from their old name (platform/user_folders.h) and installs in other folders
+   # (launcher/backend.h installRoot / moveInstallation), in private HOMEs.
    add_test(NAME steam-shortcuts COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-steam-shortcuts.py" "$<TARGET_FILE:cane-launcher>" "${CMAKE_CURRENT_SOURCE_DIR}/launcher/assets/steam")
    # The update check and in-place update against a local fake release (launcher/update.h; Linux only).
    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # (Linux's XDG profile layout: macOS keeps its profile in Application Support and never had the old folder name)
+    add_test(NAME folder-upgrade COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-folder-upgrade.py" "$<TARGET_FILE:cane-launcher>")
+    add_test(NAME install-location COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-install-location.py" "$<TARGET_FILE:cane-launcher>")
     add_test(NAME launcher-update COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/test-launcher-update.py" "$<TARGET_FILE:cane-launcher>")
    endif()
    if(NOT APPLE)

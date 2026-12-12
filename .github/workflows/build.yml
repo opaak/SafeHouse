@@ -76,9 +76,6 @@ jobs:
   linux:
     name: Linux ${{ matrix.arch }} (Ubuntu 22.04)
     needs: version
-    # Built in the public repository; in a fork only with the repository variable SAFEHOUSE_BUILD_LINUX set to true
-    # (Settings > Secrets and variables > Actions > Variables).
-    if: ${{ github.repository == 'FridiNaTor1/SafeHouse' || vars.SAFEHOUSE_BUILD_LINUX == 'true' }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -99,7 +96,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build ccache file desktop-file-utils libgl1-mesa-dev libxrandr-dev libxinerama-dev \
-            libxcursor-dev libxi-dev libwayland-dev libxkbcommon-dev wayland-protocols nasm
+            libxcursor-dev libxi-dev libwayland-dev libxkbcommon-dev wayland-protocols nasm glslang-tools
+          # (glslang-tools: Sly 2's Vulkan renderer compiles its SPIR-V at build time; without it Sly 2 builds OpenGL-only)
           # SDL2 is built from source (Ubuntu 22.04's is too old for FAudio). Without these headers it builds with no
           # audio drivers (only dummy / disk: "SDL audio failed to initialize") and no udev / HIDAPI controller support.
           # SDL loads each of these libraries at run time, so they add no hard dependency. Same set as the local
@@ -162,9 +160,9 @@ jobs:
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
-      # Both in the public repository; in a fork x86_64 only, unless the repository variable
-      # SAFEHOUSE_BUILD_WINDOWS_ARM64 is true.
       matrix:
+        # (opaak/SafeHouse fork) Both in the public repository; in a fork x86_64 only, unless the repository variable
+        # SAFEHOUSE_BUILD_WINDOWS_ARM64 is true.
         include: ${{ fromJSON((github.repository == 'FridiNaTor1/SafeHouse' || vars.SAFEHOUSE_BUILD_WINDOWS_ARM64 == 'true') && '[{"arch":"x86_64","toolchain":"cmake/mingw-toolchain.cmake","ffmpeg":"windows"},{"arch":"arm64","toolchain":"cmake/mingw-toolchain-arm64.cmake","ffmpeg":"windows-arm64"}]' || '[{"arch":"x86_64","toolchain":"cmake/mingw-toolchain.cmake","ffmpeg":"windows"}]') }}
     timeout-minutes: 120
     env:
@@ -176,32 +174,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Build tools (Ninja, NSIS, ccache)
-        # The runner's apt mirror (the Azure one) sometimes cannot be resolved, Ubuntu's own archive with it. Tried
-        # twice (the second time from archive.ubuntu.com directly); failing that, Ninja from its GitHub release, no
-        # ccache, and the portable zip only (no NSIS: no Setup.exe).
-        run: |
-          pkgs="ninja-build nsis ccache nasm"
-          opts="-o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15"
-          for i in 1 2; do
-            if sudo apt-get $opts update && sudo apt-get $opts install -y $pkgs; then exit 0; fi
-            echo "apt failed (try $i): using archive.ubuntu.com directly"
-            for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-              [ -f "$f" ] || continue
-              sudo sed -i -e 's|mirror+file:/etc/apt/apt-mirrors.txt|http://archive.ubuntu.com/ubuntu/|g' \
-                          -e 's|http://azure.archive.ubuntu.com/ubuntu|http://archive.ubuntu.com/ubuntu|g' "$f"
-            done
-          done
-          echo "::warning::apt unreachable: Ninja from GitHub, no ccache, the portable zip only (no Setup.exe)"
-          mkdir -p "$RUNNER_TEMP/tools"
-          if ! command -v ninja >/dev/null; then
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/ninja.zip" https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip \
-              && unzip -o -q "$RUNNER_TEMP/ninja.zip" -d "$RUNNER_TEMP/tools" \
-              || pip3 install --target "$RUNNER_TEMP/ninja-pip" ninja
-            [ -x "$RUNNER_TEMP/tools/ninja" ] || ln -sf "$RUNNER_TEMP/ninja-pip/bin/ninja" "$RUNNER_TEMP/tools/ninja"
-            echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
-          fi
-          command -v ccache >/dev/null || echo "CANE_CCACHE=" >> "$GITHUB_ENV"
-          command -v makensis >/dev/null || echo "SAFEHOUSE_WINDOWS_PACKAGE=portable" >> "$GITHUB_ENV"
+        run: sudo apt-get update && sudo apt-get install -y ninja-build nsis ccache nasm glslang-tools   # (glslang: Sly 2's Vulkan SPIR-V)
       - name: LLVM/MinGW cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -230,19 +203,15 @@ jobs:
           key: ccache-windows-${{ matrix.arch }}-${{ github.sha }}
           restore-keys: ccache-windows-${{ matrix.arch }}-
       - name: Configure
-        # (Sly 1 and Sly 3 in the public repository; in a fork only with the repository variables SAFEHOUSE_BUILD_SLY1 /
-        # SAFEHOUSE_BUILD_SLY3 true: a fork builds Sly 2 and the launcher)
         run: >-
           cmake -S . -B build/windows-cross -G Ninja -DCMAKE_TOOLCHAIN_FILE=${{ matrix.toolchain }} -DCMAKE_BUILD_TYPE=Release
           -DCANE_LTO=OFF -DBUILD_TESTING=OFF -DCANE_BUILD_GAME=${{ (github.repository == 'FridiNaTor1/SafeHouse' || vars.SAFEHOUSE_BUILD_SLY1 == 'true') && 'ON' || 'OFF' }} -DCANE_BUILD_SLY2=ON -DCANE_BUILD_SLY3=${{ (github.repository == 'FridiNaTor1/SafeHouse' || vars.SAFEHOUSE_BUILD_SLY3 == 'true') && 'ON' || 'OFF' }} -DCANE_FFMPEG_ROOT="$RUNNER_TEMP/ffmpeg"
-          -DCMAKE_C_COMPILER_LAUNCHER="${CANE_CCACHE-ccache}" -DCMAKE_CXX_COMPILER_LAUNCHER="${CANE_CCACHE-ccache}"
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DSAFEHOUSE_VERSION="$SAFEHOUSE_VERSION" -DSAFEHOUSE_BUILD_DATE="$SAFEHOUSE_BUILD_DATE" -DCANE_GIT_HASH="$CANE_GIT_HASH"
       - name: Build
         run: cmake --build build/windows-cross --parallel 4
       - name: Package (portable zip and offline setup)
-        run: >-
-          python3 scripts/package.py --build build/windows-cross --output dist --windows --arch ${{ matrix.arch }}
-          --windows-package "${SAFEHOUSE_WINDOWS_PACKAGE:-both}"
+        run: python3 scripts/package.py --build build/windows-cross --output dist --windows --arch ${{ matrix.arch }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-${{ matrix.arch }}-release
@@ -257,7 +226,7 @@ jobs:
   windows-smoke:
     name: Windows (the packages start and update)
     needs: windows
-    # (the public repository's full packages only: a fork builds Sly 2 alone, maybe without Setup.exe)
+    # (opaak/SafeHouse fork: the public repository's only; a fork builds Windows x86_64 and Linux)
     if: ${{ github.repository == 'FridiNaTor1/SafeHouse' }}
     runs-on: windows-2022
     timeout-minutes: 40
@@ -288,13 +257,72 @@ jobs:
           name: windows-smoke-screenshots
           path: ${{ runner.temp }}/smoke/*.png
 
+  # Android (phones, tablets, handhelds) and Meta Quest: one arm64 APK with the launcher and Sly 2 (VR through OpenXR on a
+  # headset). scripts/android/build-package.py: the locked dependencies (cached), the native libraries with NDK 29, the
+  # Gradle app. Signed with the SafeHouse release key from the repository secrets (ANDROID_*) when they are available;
+  # without them (pull requests from forks) a debug-signed APK is built and kept as an artifact only.
+  android:
+    name: Android / Meta Quest (arm64 APK)
+    needs: version
+    # (opaak/SafeHouse fork: the public repository's only; a fork builds Windows x86_64 and Linux)
+    if: ${{ github.repository == 'FridiNaTor1/SafeHouse' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      SAFEHOUSE_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Android SDK packages (NDK 29, platform 36)
+        run: |
+          set -eu
+          sm="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sm" --licenses > /dev/null || true
+          "$sm" --install "ndk;29.0.14206865" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Gradle 9.6.1 (pinned checksum)
+        run: |
+          set -eu
+          curl -fsSL https://services.gradle.org/distributions/gradle-9.6.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: build/android-deps
+          key: android-deps-${{ hashFiles('scripts/android/dependencies.json', 'scripts/android/bootstrap-dependencies.py', 'scripts/android/build-package.py') }}
+      - name: Release signing key (when the secrets are available)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -eu
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/safehouse-release.keystore"
+            echo "SAFEHOUSE_ANDROID_KEYSTORE=$RUNNER_TEMP/safehouse-release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets: building the debug APK"
+          fi
+      - name: Build the APK
+        env:
+          SAFEHOUSE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SAFEHOUSE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SAFEHOUSE_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          python3 scripts/android/build-package.py --sdk "$ANDROID_HOME" --gradle "$RUNNER_TEMP/gradle-9.6.1/bin/gradle"
+          --java-home "$JAVA_HOME_21_X64" --parallel 4
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/safehouse-release.keystore"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-release
+          path: dist/android/SafeHouse-Android-arm64-v8a*.apk
+          if-no-files-found: error
+
   # Nintendo Switch: SafeHouse.nro (launcher, Sly 1 and Sly 2) with devkitPro's devkitA64 + libnx + deko3d
   # (cmake/devkitA64-libnx.cmake, cmake/Switch.cmake). The image already has switch-dev, switch-ffmpeg, deko3d and uam.
   switch:
     name: Nintendo Switch (devkitPro)
     needs: version
-    # Built in the public repository; in a fork only with the repository variable SAFEHOUSE_BUILD_SWITCH set to true.
-    if: ${{ github.repository == 'FridiNaTor1/SafeHouse' || vars.SAFEHOUSE_BUILD_SWITCH == 'true' }}
+    # (opaak/SafeHouse fork: the public repository's only; a fork builds Windows x86_64 and Linux)
+    if: ${{ github.repository == 'FridiNaTor1/SafeHouse' }}
     runs-on: ubuntu-24.04
     container: devkitpro/devkita64:20260219
     timeout-minutes: 120
@@ -323,9 +351,8 @@ jobs:
   macos:
     name: macOS
     needs: version
-    # Built in the public repository; in a fork only with the repository variable SAFEHOUSE_BUILD_MACOS set to true
-    # (Settings > Secrets and variables > Actions > Variables). macos.yml can still be run alone by hand.
-    if: ${{ github.repository == 'FridiNaTor1/SafeHouse' || vars.SAFEHOUSE_BUILD_MACOS == 'true' }}
+    # (opaak/SafeHouse fork: the public repository's only; a fork builds Windows x86_64 and Linux)
+    if: ${{ github.repository == 'FridiNaTor1/SafeHouse' }}
     uses: ./.github/workflows/macos.yml
     with:
       version: ${{ needs.version.outputs.version }}
@@ -334,7 +361,7 @@ jobs:
 
   release:
     name: Publish the release
-    needs: [version, linux, windows, windows-smoke, macos, switch]
+    needs: [version, linux, windows, windows-smoke, macos, switch, android]
     # Only from the public repository's main branch, and only when every package built and the Windows ones started.
     if: ${{ github.repository == 'FridiNaTor1/SafeHouse' && needs.version.outputs.publish == 'true' }}
     runs-on: ubuntu-24.04
@@ -366,7 +393,7 @@ jobs:
           rm -f release/*.sha256
           python3 scripts/release-manifest.py release --version "$VERSION" --tag "$TAG" --commit "$COMMIT" --date "$DATE" \
             --require linux-appimage --require linux-tar --require linux-aarch64-appimage --require linux-aarch64-tar --require windows-portable --require windows-setup \
-            --require windows-arm64-portable --require windows-arm64-setup --require macos-arm64 --require macos-x86_64 --require switch-nro
+            --require windows-arm64-portable --require windows-arm64-setup --require macos-arm64 --require macos-x86_64 --require switch-nro --require android-apk
           # (the previous release: the newest tag of this scheme, vX.Y.Z)
           previous=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p || true)
           {
@@ -393,6 +420,7 @@ jobs:
           | macOS, Apple silicon | `SafeHouse-Launcher-macOS-arm64.dmg` |
           | macOS, Intel | `SafeHouse-Launcher-macOS-x86_64.dmg` |
           | Nintendo Switch (homebrew, copy to `sdmc:/switch/SafeHouse/`) | `SafeHouse.nro` |
+          | Android and Meta Quest (preview) | `SafeHouse-Android-arm64-v8a.apk` |
 
           The launcher updates itself (Settings > Launcher > Check for updates). SHA-256 checksums are in `SHA256SUMS`.
           On macOS, open the app with right-click > Open the first time. The packages contain no game data.

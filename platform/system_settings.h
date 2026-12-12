@@ -6,7 +6,7 @@
 //
 // File: 20-byte header {char magic[8]="PCANESYS"; u32 version; u32 payloadSize;
 // u32 fnv1a32(payload)} followed by the raw little-endian payload. Every
-// historic version (1-25) still loads; a write produces kVersion. A
+// historic version (1-26) still loads; a write produces kVersion. A
 // file with a higher version (for example from a newer or forked build) is
 // reported as Newer and never overwritten.
 #include <algorithm>
@@ -21,7 +21,10 @@
 namespace cane::settings {
 namespace fs = std::filesystem;
 inline constexpr char kMagic[8] = { 'P', 'C', 'A', 'N', 'E', 'S', 'Y', 'S' };
-inline constexpr uint32_t kVersion = 25;
+// (opaak/SafeHouse fork) Versions 20-25 are the fork's own layouts (image quality, the picture, lighting, shadows,
+// character smoothing, Return to Safe House); upstream's 20 / 21 (fastShadows, renderer) were never written by a fork
+// build. 26 = upstream's 0.2 layout (fastShadows, renderer at 340 / 344) with the fork's fields after it.
+inline constexpr uint32_t kVersion = 26;
 // Action order: Up, Down, Left, Right, Square, Circle, Cross, Triangle, Start,
 // Select, L1, R1, L2, R2, L3, R3 (Input.h JOY_BUTTON).
 inline constexpr int kBindingCount = 16;
@@ -68,7 +71,12 @@ enum GuiStyleValue : int { Gui_PS2 = 0, Gui_Modern = 1 };
 // launcher.json "prompt_style" for its screens).
 enum PromptStyleValue : int { Prompt_Auto = 0, Prompt_PlayStation = 1, Prompt_Xbox = 2,
                               Prompt_Nintendo = 3, Prompt_SteamDeck = 4, Prompt_SteamController = 5,
-                              Prompt_PS4 = 6, Prompt_PS5 = 7, Prompt_SteamController2026 = 8 };
+                              Prompt_PS4 = 6, Prompt_PS5 = 7, Prompt_SteamController2026 = 8,
+                              // (2026-11-10, same field: the remaining Kenney Nintendo families)
+                              Prompt_GameCube = 9, Prompt_Switch2 = 10, Prompt_Wii = 11, Prompt_WiiU = 12,
+                              // (VR controllers: controller_family.h isVrFamily)
+                              Prompt_MetaQuest = 13, Prompt_ValveIndex = 14, Prompt_SteamFrame = 15, Prompt_ViveWand = 16,
+                              Prompt_Pico = 17, Prompt_Last = Prompt_Pico };
 inline constexpr int kInternalResolutions[] = { 0, 360, 480, 720, 1080, 1440, 2160 };
 // v11 video options (ThiefRush's layout). Sly2-Release reads anisotropy, upscaler and upscalerSharpness (display.h).
 // upscaler: Bilinear, the original's one-sample scaling; Sharp (value 1, ThiefRush's FSR 1 slot): Sly 2's quality
@@ -239,6 +247,11 @@ struct V24 {
     int smoothChars;
     int smoothStrength;
 };
+// v25 (the fork's last own layout): + returnToSafeHouse. (26 put upstream's fastShadows / renderer before them.)
+struct V25 {
+    V24 base;
+    int returnToSafeHouse;
+};
 } // namespace legacy
 
 // Current (v25) payload (Sly1-Release's VIDEOSAVESETTINGS); its first 196 bytes are the v8 layout, v9..v11 == ThiefRush's.
@@ -313,13 +326,22 @@ struct SystemSettings {
     int autoCameraRotation;       // 0/1, default 1
     // v19, offset 332 (Sly 2, keyboard): the tank's tracks (the Ep5 RC tank reads both sticks' Y): left, right
     int tankKeyBindings[2];       // GLFW keys, default A / D
-    // v20, offset 340 (Sly 2, PC image quality; v19 files load with the defaults below):
+    // v26, offset 340 (upstream's v20; Sly 2, low-end): Fast shadows (Sly2-Release display.h fFastShadows, render.cpp
+    // FBuildShadow2 / DrawShadow2): the cast shadows with less stencil fill (nearly the same picture). Default off; on
+    // for a new Android profile (the Quest: GPU-bound).
+    int fastShadows;              // 0/1
+    // v26, offset 344 (upstream's v21; Sly 2): the renderer (Sly2-Release renderer.h): 0 Auto, 1 Vulkan, 2 OpenGL. Auto
+    // is Vulkan with OpenGL as the fallback (platform/renderer_choice.h); Vulkan chosen falls back to OpenGL too when it
+    // cannot start. (The fork's default: OpenGL until its own passes run on Vulkan.)
+    int renderer;
+    // (the fork's fields, offsets 348.., were 340.. in its v20-v25 files)
+    // v20, offset 348 (Sly 2, PC image quality; v19 files load with the defaults below):
     // alphaToCoverage: with MSAA, the alpha-tested edges (foliage, fences, grates) cover a pixel's samples in
     // proportion instead of all or none (glob.frag ALPHA_COVERAGE). Without MSAA it draws exactly as the original.
     int alphaToCoverage;          // 0/1, default 1
     // postAa: PostAaValue, an anti-aliasing pass over the 3D picture (the HUD is drawn after it)
     int postAa;                   // default PostAa_Off
-    // v21, offset 348 (Sly 2, PC image quality; v20 files load with the defaults below, which draw as before):
+    // v21, offset 356 (Sly 2, PC image quality; v20 files load with the defaults below, which draw as before):
     // bloom: the glow around bright lights and windows, 0 (off) .. 100
     int bloom;                    // default 0
     // colorGrade: ColorGradeValue
@@ -328,24 +350,24 @@ struct SystemSettings {
     int vignette;                 // default 0
     // outlines: OutlinesValue, ink lines from the depth buffer added to the original's borders
     int outlines;                 // default Outlines_Original
-    // v22, offset 364 (Sly 2, PC lighting; v21 files load with the defaults below, which draw as before):
+    // v22, offset 372 (Sly 2, PC lighting; v21 files load with the defaults below, which draw as before):
     // ambientOcclusion: corners and contact darkened (stepped, cel-style), 0 (off) .. 100
     int ambientOcclusion;         // default 0
     // softShadows: SoftShadowsValue
     int softShadows;              // default SoftShadows_Original
-    // v23, offset 372 (Sly 2, PC shadows; v22 files load with the defaults below, which draw as before):
+    // v23, offset 380 (Sly 2, PC shadows; v22 files load with the defaults below, which draw as before):
     // shadowMaps: ShadowMapsValue
     int shadowMaps;               // default ShadowMaps_Original
     // worldShadows: the level's static meshes' shadows from its main light, 0 (off) .. 100
     int worldShadows;             // default 0
     // worldShadowsEpisode: per episode (0 the prologue .. 8), WorldShadows_Global or 0..100
     int worldShadowsEpisode[kWorldShadowsEpisodes];   // default WorldShadows_Global each
-    // v24, offset 416 (Sly 2, PC; v23 files load with the defaults below, which draw as before):
+    // v24, offset 424 (Sly 2, PC; v23 files load with the defaults below, which draw as before):
     // smoothChars: 0 off, 2..kSmoothCharsMax the split
     int smoothChars;              // default 0
     // smoothStrength: 0..100, how far toward the curved surface
     int smoothStrength;           // default 100
-    // v25, offset 424 (Sly 2, PC QoL; v24 files load with it on): returnToSafeHouse, back to the episode's safe house
+    // v25, offset 432 (Sly 2, PC QoL; v24 files load with it on): returnToSafeHouse, back to the episode's safe house
     // once a job is done (when the story does not go straight on to the next one), 0/1
     int returnToSafeHouse;        // default 1
 };
@@ -358,7 +380,9 @@ static_assert(sizeof(legacy::V13) == 292 && sizeof(legacy::V14) == 296 && sizeof
 static_assert(sizeof(legacy::V16) == 304 && sizeof(legacy::V17) == 328 && sizeof(legacy::V18) == 332);
 static_assert(sizeof(legacy::V19) == 340 && sizeof(legacy::V20) == 348 && sizeof(legacy::V21) == 364);
 static_assert(sizeof(legacy::V22) == 372 && sizeof(legacy::V23) == 416 && sizeof(legacy::V24) == 424);
-static_assert(sizeof(SystemSettings) == 428);
+static_assert(sizeof(legacy::V25) == 428);
+static_assert(sizeof(SystemSettings) == 436);
+static_assert(offsetof(SystemSettings, fastShadows) == 340 && offsetof(SystemSettings, renderer) == 344);
 static_assert(offsetof(SystemSettings, guiStyle) == 40 && offsetof(SystemSettings, keyboardBindings) == 44);
 static_assert(offsetof(SystemSettings, gamepadBindings) == 108);
 static_assert(offsetof(SystemSettings, disableControllerInputWhenUnfocused) == 172);
@@ -371,14 +395,14 @@ static_assert(offsetof(SystemSettings, debugKeys) == 292 && offsetof(SystemSetti
 static_assert(offsetof(SystemSettings, longShadows) == 300 && offsetof(SystemSettings, padInvertCameraX) == 304);
 static_assert(offsetof(SystemSettings, mouseInvertTurretY) == 324);
 static_assert(offsetof(SystemSettings, autoCameraRotation) == 328);
-static_assert(offsetof(SystemSettings, alphaToCoverage) == 340 && offsetof(SystemSettings, postAa) == 344);
-static_assert(offsetof(SystemSettings, bloom) == 348 && offsetof(SystemSettings, colorGrade) == 352);
-static_assert(offsetof(SystemSettings, vignette) == 356 && offsetof(SystemSettings, outlines) == 360);
-static_assert(offsetof(SystemSettings, ambientOcclusion) == 364 && offsetof(SystemSettings, softShadows) == 368);
-static_assert(offsetof(SystemSettings, shadowMaps) == 372 && offsetof(SystemSettings, worldShadows) == 376);
-static_assert(offsetof(SystemSettings, worldShadowsEpisode) == 380);
-static_assert(offsetof(SystemSettings, smoothChars) == 416 && offsetof(SystemSettings, smoothStrength) == 420);
-static_assert(offsetof(SystemSettings, returnToSafeHouse) == 424);
+static_assert(offsetof(SystemSettings, alphaToCoverage) == 348 && offsetof(SystemSettings, postAa) == 352);
+static_assert(offsetof(SystemSettings, bloom) == 356 && offsetof(SystemSettings, colorGrade) == 360);
+static_assert(offsetof(SystemSettings, vignette) == 364 && offsetof(SystemSettings, outlines) == 368);
+static_assert(offsetof(SystemSettings, ambientOcclusion) == 372 && offsetof(SystemSettings, softShadows) == 376);
+static_assert(offsetof(SystemSettings, shadowMaps) == 380 && offsetof(SystemSettings, worldShadows) == 384);
+static_assert(offsetof(SystemSettings, worldShadowsEpisode) == 388);
+static_assert(offsetof(SystemSettings, smoothChars) == 424 && offsetof(SystemSettings, smoothStrength) == 428);
+static_assert(offsetof(SystemSettings, returnToSafeHouse) == 432);
 
 inline uint32_t checksum(const void* data, size_t size) {
     const auto* bytes = static_cast<const uint8_t*>(data);
@@ -440,6 +464,11 @@ inline SystemSettings defaults() {
     s.msaaSamples = 4;
     s.frameRate = 60;
     s.internalResolutionHeight = 0;
+#ifdef CANE_ANDROID
+    // Android (android/README.md): a new profile renders at 720 lines, not a phone / headset panel's full resolution
+    // (the Quest 3S panel window: 1600x1000; GPU-bound at native). The setting and its file format are unchanged.
+    s.internalResolutionHeight = 720;
+#endif
     s.drawDistance = 1.0f;
     s.windowMode = Window_Windowed;
     s.vsyncEnabled = 0;
@@ -468,6 +497,12 @@ inline SystemSettings defaults() {
     s.longShadows = 1;
     s.autoCameraRotation = 1;
     std::copy(std::begin(kDefaultTankKeys), std::end(kDefaultTankKeys), s.tankKeyBindings);
+#ifdef CANE_ANDROID
+    s.fastShadows = 1;   // (the Quest / phones: GPU-bound; perf-5)
+#else
+    s.fastShadows = 0;
+#endif
+    s.renderer = 2;   // (the fork: OpenGL until its passes run on Vulkan; upstream: 0 Auto)
     s.alphaToCoverage = 1;
     s.postAa = PostAa_Off;
     s.bloom = 0;
@@ -496,9 +531,20 @@ inline SystemSettings sly2Defaults() {
 // game's historic upgrade code exactly.
 namespace detail {
 template <class T> SystemSettings fromPrefix(const T& old) {
-    static_assert(sizeof(T) <= sizeof(SystemSettings));
+    static_assert(sizeof(T) <= offsetof(SystemSettings, fastShadows));
     SystemSettings s = defaults();
     std::memcpy(&s, &old, sizeof(T));
+    return s;
+}
+// (the fork's v20-v25) the v19 prefix as it is, the fork's fields after it moved past fastShadows / renderer (those
+// take their defaults)
+template <class T> SystemSettings fromForkLayout(const T& old) {
+    constexpr size_t kForkFirst = sizeof(legacy::V19);   // 340: the fork's first own field in its files
+    static_assert(sizeof(T) > kForkFirst && sizeof(T) - kForkFirst <= sizeof(SystemSettings) - offsetof(SystemSettings, alphaToCoverage));
+    SystemSettings s = defaults();
+    std::memcpy(&s, &old, kForkFirst);
+    std::memcpy(reinterpret_cast<char*>(&s) + offsetof(SystemSettings, alphaToCoverage), reinterpret_cast<const char*>(&old) + kForkFirst,
+                sizeof(T) - kForkFirst);
     return s;
 }
 } // namespace detail
@@ -531,11 +577,12 @@ inline SystemSettings upgrade(const legacy::V16& old) { return detail::fromPrefi
 inline SystemSettings upgrade(const legacy::V17& old) { return detail::fromPrefix(old); }
 inline SystemSettings upgrade(const legacy::V18& old) { return detail::fromPrefix(old); }
 inline SystemSettings upgrade(const legacy::V19& old) { return detail::fromPrefix(old); }
-inline SystemSettings upgrade(const legacy::V20& old) { return detail::fromPrefix(old); }
-inline SystemSettings upgrade(const legacy::V21& old) { return detail::fromPrefix(old); }
-inline SystemSettings upgrade(const legacy::V22& old) { return detail::fromPrefix(old); }
-inline SystemSettings upgrade(const legacy::V23& old) { return detail::fromPrefix(old); }
-inline SystemSettings upgrade(const legacy::V24& old) { return detail::fromPrefix(old); }
+inline SystemSettings upgrade(const legacy::V20& old) { return detail::fromForkLayout(old); }
+inline SystemSettings upgrade(const legacy::V21& old) { return detail::fromForkLayout(old); }
+inline SystemSettings upgrade(const legacy::V22& old) { return detail::fromForkLayout(old); }
+inline SystemSettings upgrade(const legacy::V23& old) { return detail::fromForkLayout(old); }
+inline SystemSettings upgrade(const legacy::V24& old) { return detail::fromForkLayout(old); }
+inline SystemSettings upgrade(const legacy::V25& old) { return detail::fromForkLayout(old); }
 
 // Ok: current version. Upgraded: an older version, converted in memory (the
 // file is untouched until save()). Missing: no file. Corrupt: unreadable,
@@ -599,6 +646,7 @@ inline LoadResult load(const fs::path& file, SystemSettings& out, uint32_t* vers
     case 22: result = detail::loadLegacy<legacy::V22>(stream, header, out); break;
     case 23: result = detail::loadLegacy<legacy::V23>(stream, header, out); break;
     case 24: result = detail::loadLegacy<legacy::V24>(stream, header, out); break;
+    case 25: result = detail::loadLegacy<legacy::V25>(stream, header, out); break;
     case kVersion: {
         SystemSettings current{};
         if (detail::readPayload(stream, header, current)) {
@@ -627,11 +675,6 @@ inline uint32_t payloadSize(uint32_t version) {
     case 17: return sizeof(legacy::V17);
     case 18: return sizeof(legacy::V18);
     case 19: return sizeof(legacy::V19);
-    case 20: return sizeof(legacy::V20);
-    case 21: return sizeof(legacy::V21);
-    case 22: return sizeof(legacy::V22);
-    case 23: return sizeof(legacy::V23);
-    case 24: return sizeof(legacy::V24);
     case kVersion: return sizeof(SystemSettings);
     default: return 0;
     }
@@ -703,7 +746,7 @@ inline void sanitizeStatic(SystemSettings& s, int monitorHeight, int maxSamples,
     s.streamerMode = s.streamerMode != 0;
     s.alwaysOriginalPsPrompts = s.alwaysOriginalPsPrompts != 0;
     s.promptStyle = std::clamp(s.promptStyle, static_cast<int>(Prompt_Auto),
-                               static_cast<int>(Prompt_SteamController2026));
+                               static_cast<int>(Prompt_Last));
     s.guiScale = coupledGuiScale(s.guiStyle, s.guiScale);
     s.fovPercent = std::clamp(s.fovPercent, 0, kFovPercentMax) / kFovPercentStep * kFovPercentStep;
     if (std::find(std::begin(kAnisotropyLevels), std::end(kAnisotropyLevels), s.anisotropy) == std::end(kAnisotropyLevels))
@@ -733,6 +776,8 @@ inline void sanitizeStatic(SystemSettings& s, int monitorHeight, int maxSamples,
     s.controllerVibration = s.controllerVibration != 0;
     s.longShadows = s.longShadows != 0;
     s.autoCameraRotation = s.autoCameraRotation != 0;
+    s.fastShadows = s.fastShadows != 0;
+    if (s.renderer < 0 || s.renderer > 2) s.renderer = 2;
     s.alphaToCoverage = s.alphaToCoverage != 0;
     s.postAa = std::clamp(s.postAa, static_cast<int>(PostAa_Off), static_cast<int>(PostAa_Fxaa));
     s.bloom = std::clamp(s.bloom, 0, 100);
