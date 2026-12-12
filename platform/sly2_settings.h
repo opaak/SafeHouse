@@ -358,6 +358,55 @@ inline const std::vector<Sly2Key>& sly2Schema() {
                           if (f == "opengl" || f == "gl") return s.system.renderer = 2, true;
                           return false;
                       } });
+        // (opaak/SafeHouse fork: the PC's image quality, picture, lighting and shadows; Sly2-Release display.h)
+        k.push_back(boolKey("Graphics", "Alpha To Coverage", "On: with anti-aliasing, cut-out edges (leaves, fences) smoothed too. Off: as before",
+                            &SS::alphaToCoverage));
+        k.push_back(choiceKey("Graphics", "Post Anti-Aliasing", "Off or FXAA (over the 3D picture)", &SS::postAa,
+                              { { PostAa_Off, "Off" }, { PostAa_Fxaa, "FXAA" } }));
+        k.push_back(choiceKey("Graphics", "Upscaler", "Bilinear or Sharp (the scaling to the window; Sharp also sharpens)", &SS::upscaler,
+                              { { Upscale_Bilinear, "Bilinear" }, { Upscale_Sharp, "Sharp" } }));
+        k.push_back(rangeKey("Graphics", "Sharpness", "0 to 100 (with the Sharp upscaler)", &SS::upscalerSharpness, 0, 100));
+        k.push_back(choiceKey("Graphics", "Anisotropic Filtering", "1, 2, 4, 8 or 16 (above 1: the original textures get mipmaps)",
+                              &SS::anisotropy, { { 1, "1" }, { 2, "2" }, { 4, "4" }, { 8, "8" }, { 16, "16" } }));
+        k.push_back(rangeKey("Graphics", "Bloom", "0 (off) to 100: the glow around bright lights", &SS::bloom, 0, 100));
+        k.push_back(choiceKey("Graphics", "Color Grade", "Original, Vivid or LUT (Mods/ColorGrading/lut.png)", &SS::colorGrade,
+                              { { Grade_Original, "Original" }, { Grade_Vivid, "Vivid" }, { Grade_Lut, "LUT" } }));
+        k.push_back(rangeKey("Graphics", "Vignette", "0 (off) to 100: the corners darkened", &SS::vignette, 0, 100));
+        k.push_back(choiceKey("Graphics", "Outlines", "Original, Silhouettes or Creases (ink lines from the depth, added to the original's)",
+                              &SS::outlines, { { Outlines_Original, "Original" }, { Outlines_Silhouettes, "Silhouettes" }, { Outlines_Creases, "Creases" } }));
+        k.push_back(rangeKey("Graphics", "Ambient Occlusion", "0 (off) to 100: corners and contact darkened, cel-style", &SS::ambientOcclusion, 0, 100));
+        k.push_back(choiceKey("Graphics", "Soft Shadows", "Original, Soft or Softer (the cast shadows' edges)", &SS::softShadows,
+                              { { SoftShadows_Original, "Original" }, { SoftShadows_Soft, "Soft" }, { SoftShadows_Softer, "Softer" } }));
+        k.push_back(choiceKey("Graphics", "Character Shadow Maps", "Original (the volumes) or Maps", &SS::shadowMaps,
+                              { { ShadowMaps_Original, "Original" }, { ShadowMaps_Maps, "Maps" } }));
+        k.push_back(rangeKey("Graphics", "Level Shadows", "0 (off) to 100: the level's own shadows from its main light", &SS::worldShadows, 0, 100));
+        for (int e = 0; e < kWorldShadowsEpisodes; ++e) {
+            static const char* const s_akey[kWorldShadowsEpisodes] = {
+                "Level Shadows Prologue", "Level Shadows Episode 1", "Level Shadows Episode 2", "Level Shadows Episode 3", "Level Shadows Episode 4",
+                "Level Shadows Episode 5", "Level Shadows Episode 6", "Level Shadows Episode 7", "Level Shadows Episode 8" };
+            k.push_back({ "Graphics", s_akey[e], e == 0 ? "Global (as Level Shadows) or 0 to 100, per episode" : nullptr,
+                          [e](const Sly2Settings& s) {
+                              const int v = s.system.worldShadowsEpisode[e];
+                              return v == WorldShadows_Global ? std::string("Global") : std::to_string(v);
+                          },
+                          [e](Sly2Settings& s, const std::string& v) {
+                              if (ini::keyForm(v) == "global") return s.system.worldShadowsEpisode[e] = WorldShadows_Global, true;
+                              int n = 0;
+                              if (!names::parseInt(v, n) || n < 0 || n > 100) return false;
+                              s.system.worldShadowsEpisode[e] = n;
+                              return true;
+                          } });
+        }
+        k.push_back({ "Graphics", "Character Smoothing", "Off, 2, 3 or 4 (the characters' triangles split and rounded; at the next start)",
+                      [](const Sly2Settings& s) { return s.system.smoothChars >= 2 ? std::to_string(s.system.smoothChars) : std::string("Off"); },
+                      [](Sly2Settings& s, const std::string& v) {
+                          if (ini::keyForm(v) == "off") return s.system.smoothChars = 0, true;
+                          int n = 0;
+                          if (!names::parseInt(v, n) || n < 2 || n > kSmoothCharsMax) return false;
+                          s.system.smoothChars = n;
+                          return true;
+                      } });
+        k.push_back(rangeKey("Graphics", "Smoothing Strength", "0 to 100", &SS::smoothStrength, 0, 100));
         // [Audio]
         k.push_back(volumeKey("Audio", kSaveOptionMusic, "0 to 100", &SS::musicVolume));
         k.push_back(volumeKey("Audio", kSaveOptionEffects, "0 to 100", &SS::soundEffectsVolume));
@@ -450,6 +499,9 @@ inline const std::vector<Sly2Key>& sly2Schema() {
         }
         k.push_back(boolKey("Controls", "Original PlayStation Icons", "On: every device shows the PS2's button icons",
                             &SS::alwaysOriginalPsPrompts));
+        k.push_back(boolKey("Controls", "Safe House After Jobs",
+                            "On: back to the safe house when a job is done and the story does not go straight on (fork)",
+                            &SS::returnToSafeHouse));
         k.push_back(boolKey("Controls", "Instant Skip Cutscenes", "On: one press of Circle skips. Off: hold it 3 seconds",
                             &SS::instantSkipCutscenes));
         k.push_back(boolKey("Controls", "Automatic Camera Rotation", "On: the camera turns as you move", &SS::autoCameraRotation));

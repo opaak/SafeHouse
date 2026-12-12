@@ -324,6 +324,73 @@ int SettingsSelfTest()
         const auto choices = au::deviceChoices(present, "Gone Device");
         Check(choices.size() == 4 && choices[0].empty() && choices[3] == "Gone Device", "device choices keep a missing one");
     }
+    // (opaak/SafeHouse fork) its own settings: the fork's system_settings.dat v20-v25 (its own layouts, the numbers
+    // upstream also used) migrate with every fork option kept; the fork's keys in Settings.ini read back; an INI without
+    // them (an upstream build's) gives their defaults
+    {
+        // the fork's v25 payload: the v19 prefix, then its fields from offset 340 (non-default values)
+        std::vector<uint8_t> payload(sizeof(st::legacy::V25), 0);
+        const st::SystemSettings base = st::sly2Defaults();
+        std::memcpy(payload.data(), &base, sizeof(st::legacy::V19));
+        const int32_t tail[] = {0, 1, 40, 1, 20, 2, 55, 1, 1, 70, 0, 10, 20, 30, 40, 50, 60, 70, 80, 3, 60, 0};
+        static_assert(sizeof(tail) == sizeof(st::legacy::V25) - sizeof(st::legacy::V19));
+        std::memcpy(payload.data() + sizeof(st::legacy::V19), tail, sizeof(tail));
+        auto writeRaw = [&](const std::filesystem::path& file, uint32_t version, size_t size) {
+            std::filesystem::create_directories(file.parent_path());
+            const st::Header header{{'P', 'C', 'A', 'N', 'E', 'S', 'Y', 'S'}, version, uint32_t(size), st::checksum(payload.data(), size)};
+            std::ofstream out(file, std::ios::binary);
+            out.write(reinterpret_cast<const char*>(&header), sizeof(header));
+            out.write(reinterpret_cast<const char*>(payload.data()), std::streamsize(size));
+            return bool(out);
+        };
+        // the fields each fork version has, as values (the tail's order)
+        auto forkFields = [](const st::SystemSettings& y) {
+            std::vector<int> v{y.alphaToCoverage, y.postAa, y.bloom, y.colorGrade, y.vignette, y.outlines, y.ambientOcclusion, y.softShadows,
+                               y.shadowMaps, y.worldShadows};
+            for (int e : y.worldShadowsEpisode) v.push_back(e);
+            v.push_back(y.smoothChars);
+            v.push_back(y.smoothStrength);
+            v.push_back(y.returnToSafeHouse);
+            return v;
+        };
+        const std::vector<int> want(std::begin(tail), std::end(tail));
+        const std::vector<int> dflt = forkFields(st::sly2Defaults());
+        const std::pair<uint32_t, size_t> aver[] = {{20, sizeof(st::legacy::V20)}, {21, sizeof(st::legacy::V21)}, {22, sizeof(st::legacy::V22)},
+                                                    {23, sizeof(st::legacy::V23)}, {24, sizeof(st::legacy::V24)}, {25, sizeof(st::legacy::V25)}};
+        for (const auto& [version, size] : aver)
+        {
+            const auto dir = TempDir(("fork-v" + std::to_string(version)).c_str());
+            Check(writeRaw(st::settingsPath(dir), version, size), "write a fork file");
+            st::Sly2Settings s;
+            const bool fMigrated = st::loadSly2(dir, s) == st::Sly2Load::Migrated;
+            const size_t cHas = (size - sizeof(st::legacy::V19)) / 4;
+            std::vector<int> expect = dflt;
+            for (size_t i = 0; i < cHas; ++i) expect[i] = want[i];
+            const std::string what = "ForkDatV" + std::to_string(version) + "Migrates";
+            Check(fMigrated && forkFields(s.system) == expect && s.system.renderer == 2 && s.system.fastShadows == 0 &&
+                      s.system.frameRate == base.frameRate,
+                  what.c_str());
+            // and the INI the game writes from it keeps them
+            Check(st::saveSly2(dir, s), "write Settings.ini");
+            st::Sly2Settings r;
+            Check(st::loadSly2(dir, r) == st::Sly2Load::Ok && forkFields(r.system) == expect, (what + ": kept in Settings.ini").c_str());
+            std::filesystem::remove_all(dir);
+        }
+        // an INI without the fork's keys (written by an upstream build): their defaults
+        const st::Sly2Settings u = st::sly2FromIni("[Graphics]\nRenderer = Vulkan\n");
+        Check(forkFields(u.system) == dflt && u.system.returnToSafeHouse == 1 && u.system.smoothStrength == 100, "UpstreamIniWithoutForkKeys");
+        // every fork key round trips
+        st::Sly2Settings c = Custom();
+        auto& y = c.system;
+        y.alphaToCoverage = 0, y.postAa = 1, y.bloom = 40, y.colorGrade = 2, y.vignette = 20, y.outlines = 2, y.ambientOcclusion = 55;
+        y.softShadows = 2, y.shadowMaps = 1, y.worldShadows = 70;
+        for (int i = 0; i < st::kWorldShadowsEpisodes; ++i) y.worldShadowsEpisode[i] = i == 4 ? st::WorldShadows_Global : i * 10;
+        y.smoothChars = 3, y.smoothStrength = 60, y.returnToSafeHouse = 0;
+        y.upscaler = 1, y.upscalerSharpness = 35, y.anisotropy = 8;
+        std::vector<std::string> invalid;
+        const st::Sly2Settings c2 = st::sly2FromIni(st::sly2ToIni(c), &invalid);
+        Check(SameSystem(c2.system, c.system) && invalid.empty(), "ForkKeysRoundTrip", FirstDifference(c2, c));
+    }
     std::printf("settings self-test: %d checks, %d failed\n", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }
